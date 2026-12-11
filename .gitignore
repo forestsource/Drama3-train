@@ -34,6 +34,8 @@ outputs/
 *.yaml
 *.yml
 !config.example.yaml
+!.github/workflows/*.yml
+!.github/workflows/*.yaml
 .gui_run_config.yaml
 
 # Tauri v2 Desktop GUI build artifacts

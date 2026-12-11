@@ -1,0 +1,78 @@
+name: Build Drama-3 LoRA Studio (Windows Release)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional GitHub Release tag to publish (e.g. v0.1.0). Leave empty for artifact-only build."
+        required: false
+        default: "v0.1.0"
+        type: string
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows-gui:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: gui/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install frontend dependencies
+        working-directory: gui
+        run: npm ci
+
+      - name: Build Tauri v2 Release binary
+        working-directory: gui
+        run: npm run tauri build -- --no-bundle
+
+      - name: Package binary and SHA256SUMS
+        run: |
+          $archive = "drama3-lora-studio-win-x64.zip"
+          New-Item -ItemType Directory package -Force | Out-Null
+          Copy-Item gui/src-tauri/target/release/drama3-lora-studio.exe package/
+          Compress-Archive -Path package/* -DestinationPath $archive -Force
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
+          "$hash  $archive" | Out-File -FilePath SHA256SUMS -Encoding ascii -NoNewline
+          Add-Content $env:GITHUB_ENV "ARCHIVE=$archive"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drama3-lora-studio-win-x64
+          path: |
+            ${{ env.ARCHIVE }}
+            SHA256SUMS
+
+      - name: Determine release tag
+        id: rel
+        run: |
+          if ($env:GITHUB_REF -like "refs/tags/*") {
+            $tag = $env:GITHUB_REF_NAME
+          } elseif ("${{ inputs.release_tag }}" -ne "") {
+            $tag = "${{ inputs.release_tag }}"
+          } else {
+            $tag = ""
+          }
+          Add-Content $env:GITHUB_OUTPUT "tag=$tag"
+
+      - name: Publish GitHub Release
+        if: steps.rel.outputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.rel.outputs.tag }}
+          name: ${{ steps.rel.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            ${{ env.ARCHIVE }}
+            SHA256SUMS
