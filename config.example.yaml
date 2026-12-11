@@ -1,0 +1,68 @@
+# Example configuration for Drama-3 GGUF LoRA training (Windows + NVIDIA GPU only).
+# Replace the placeholder paths below with your local files before running.
+
+model:
+  # Path to the base Drama-3 GGUF model file (never modified in place).
+  gguf_model_path: "./models/drama3.gguf"
+  # Path to the drama3-train-bridge.exe binary built from speech.cpp.
+  bridge_exe_path: "./bin/drama3-train-bridge.exe"
+  # Device passed to drama3-train-bridge during one-time prefix feature caching
+  # (e.g. "Vulkan0", "CUDA0", or "CPU").
+  bridge_device: "Vulkan0"
+  # Optional: offload MoE experts to CPU inside drama3-train-bridge if VRAM is tight.
+  bridge_experts_on_cpu: false
+
+data:
+  # Training manifest in JSONL format (each line: {"audio": "...", "text": "...", "speaker": "0"}).
+  train_manifest: "./data/train.jsonl"
+  # Optional validation manifest (leave null to skip validation).
+  val_manifest: null
+  # Directory for cached codec tokens and detached prefix hidden states.
+  cache_dir: "./cache/drama3_lora"
+  min_duration_s: 0.5
+  max_duration_s: 20.0
+  # Maximum sequence length (prompt rows + audio frames + EOS) per utterance.
+  # Keep >= 1024 for up to 20s clips (21.5 Hz * 20s ~= 430 audio frames) so EOS is never truncated.
+  max_seq_len: 1024
+
+lora:
+  # Number of trailing backbone layers to train jointly with the 13-layer audio decoder.
+  # 8 means split_layer=32 (trains blk.32..39 + output head + ad.shared.0..3 + ad.layer.0..8).
+  # Set to 0 to train the 13-layer audio decoder only (split_layer=40).
+  backbone_suffix_layers: 8
+  # Target module groups:
+  #   backbone_attn       : blk.L.(attn_q|attn_gate|attn_k|attn_v|attn_output|ssm_in_qkv|ssm_in_z|ssm_out)
+  #   backbone_shared_mlp : blk.L.(ffn_gate_shexp|ffn_up_shexp|ffn_down_shexp)
+  #   tower_attn          : ad.(shared|layer).L.(attn_q|attn_gate|attn_k|attn_v|attn_output)
+  #   tower_mlp           : ad.(shared|layer).L.(eh_proj|ffn_gate|ffn_up|ffn_down)
+  target_groups:
+    - "backbone_attn"
+    - "backbone_shared_mlp"
+    - "tower_attn"
+    - "tower_mlp"
+  rank: 16
+  alpha: 32.0
+  dropout: 0.05
+
+train:
+  output_dir: "./runs/my_drama3_lora"
+  # PyTorch CUDA device (NVIDIA GPU required).
+  device: "cuda:0"
+  # Training precision: "bf16" (recommended on RTX 30/40/50 series) or "fp32".
+  precision: "bf16"
+  max_steps: 1000
+  # For small datasets (~40-60 utterances), grad_accum_steps: 1 with 1000-2000 steps
+  # avoids rapid overfitting while still adapting speaker timbre and prosody cleanly.
+  grad_accum_steps: 1
+  learning_rate: 4.0e-5
+  weight_decay: 0.01
+  warmup_steps: 50
+  max_grad_norm: 1.0
+  semantic_loss_weight: 1.0
+  codebook_loss_weight: 1.0
+  log_every_steps: 10
+  save_every_steps: 200
+  eval_every_steps: 200
+  seed: 42
+  # Optional path to an existing adapter directory to resume training from.
+  resume_from: null

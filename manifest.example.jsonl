@@ -1,0 +1,2 @@
+{"id": "sample_0001", "audio": "./data/wavs/sample_0001.wav", "text": "Hello, this is the first sample utterance for training.", "speaker": "0"}
+{"id": "sample_0002", "audio": "./data/wavs/sample_0002.wav", "text": "Here is a second sample utterance with natural pacing.", "speaker": "0"}

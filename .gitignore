@@ -1,0 +1,25 @@
+# Python / uv environments
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Models, datasets, training runs, and caches
+models/
+data/
+runs/
+cache/
+bin/
+outputs/
+*.gguf
+*.safetensors
+*.wav
+!samples/*.wav
+*.flac
+*.mp3
+*.npy
+*.npz
+!manifest.example.jsonl
