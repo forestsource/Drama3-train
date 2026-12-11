@@ -332,7 +332,7 @@ def test_infer_lora_cli_parser() -> None:
             "--gguf",
             "./model.gguf",
             "--adapter",
-            "./runs/final_adapter",
+            "./loras/final_adapter",
             "--text",
             "Hello",
             "-o",
@@ -340,7 +340,7 @@ def test_infer_lora_cli_parser() -> None:
         ]
     )
     assert parsed.gguf == "./model.gguf"
-    assert parsed.adapter == "./runs/final_adapter"
+    assert parsed.adapter == "./loras/final_adapter"
     assert parsed.device == "Vulkan0"
     assert parsed.voice == "none"
 
@@ -356,3 +356,103 @@ def test_explicit_exe_paths_do_not_silently_fallback(tmp_path: Path) -> None:
         resolve_speech_exe(str(missing_speech))
     with pytest.raises(FileNotFoundError, match="drama3-train-bridge.exe"):
         resolve_bridge_exe(str(missing_bridge))
+
+
+def test_dataset_prep_silence_split_and_normalize(tmp_path: Path) -> None:
+    import soundfile as sf
+    from dataset_prep import (
+        normalize_audio,
+        remove_dc_and_rumble,
+        resample_audio,
+        split_audio_on_silence,
+        trim_silence,
+    )
+
+    sr = 16000
+    t = np.linspace(0.0, 1.5, int(sr * 1.5), endpoint=False, dtype=np.float32)
+    tone = 0.25 * np.sin(2.0 * np.pi * 440.0 * t).astype(np.float32)
+    silence = np.zeros(int(sr * 0.8), dtype=np.float32)
+    combined = np.concatenate([silence, tone, silence, tone, silence])
+
+    spans = split_audio_on_silence(
+        combined,
+        sr,
+        silence_db=-40.0,
+        min_silence_ms=300.0,
+        keep_silence_ms=80.0,
+        min_duration_s=0.5,
+        max_duration_s=5.0,
+    )
+    assert len(spans) == 2
+
+    trimmed = trim_silence(combined, sr, silence_db=-40.0, pad_ms=50.0)
+    assert trimmed.size < combined.size
+    assert trimmed.size > tone.size * 2
+
+    cleaned = remove_dc_and_rumble(tone + 0.15, sr, highpass_hz=60.0)
+    assert abs(float(np.mean(cleaned))) < 1e-3
+
+    norm = normalize_audio(cleaned, target_rms_dbfs=-20.0, peak_ceiling_dbfs=-1.0)
+    assert float(np.max(np.abs(norm))) <= 10.0 ** (-1.0 / 20.0) + 1e-4
+
+    resampled = resample_audio(norm, sr, 44100)
+    assert abs(resampled.size - int(round(norm.size * 44100 / sr))) <= 2
+
+    wav_in = tmp_path / "raw.wav"
+    sf.write(str(wav_in), combined, sr, subtype="PCM_16")
+    assert wav_in.is_file()
+
+
+def test_dataset_prep_cli_pipeline_no_transcribe(tmp_path: Path) -> None:
+    import soundfile as sf
+    from dataset_prep import build_parser, run_pipeline
+
+    sr = 16000
+    t = np.linspace(0.0, 1.2, int(sr * 1.2), endpoint=False, dtype=np.float32)
+    tone = 0.3 * np.sin(2.0 * np.pi * 330.0 * t).astype(np.float32)
+    sil = np.zeros(int(sr * 0.7), dtype=np.float32)
+    raw = np.concatenate([sil, tone, sil, tone, sil])
+
+    in_dir = tmp_path / "raw"
+    in_dir.mkdir()
+    sf.write(str(in_dir / "session.wav"), raw, sr, subtype="PCM_16")
+
+    out_dir = tmp_path / "processed"
+    args = build_parser().parse_args(
+        [
+            "pipeline",
+            "--input",
+            str(in_dir),
+            "--output-dir",
+            str(out_dir),
+            "--no-transcribe",
+            "--min-duration-s",
+            "0.5",
+        ]
+    )
+    rep = run_pipeline(args)
+    assert rep["output_clips"] == 2
+    assert (out_dir / "manifest.jsonl").is_file()
+    out_wavs = sorted((out_dir / "wavs").glob("*.wav"))
+    assert len(out_wavs) == 2
+    info = sf.info(str(out_wavs[0]))
+    assert info.samplerate == 44100
+    assert info.channels == 1
+
+
+def test_logging_writes_only_warn_and_error_to_error_log(tmp_path: Path) -> None:
+    from drama3_lora.logging_utils import setup_logging
+
+    logger = setup_logging("test_err_log_unique", project_root=tmp_path)
+    logger.info("info_only_msg")
+    logger.warning("warn_persisted_msg")
+    logger.error("error_persisted_msg")
+    for h in logger.handlers:
+        h.flush()
+
+    log_file = tmp_path / "error.log"
+    assert log_file.is_file()
+    content = log_file.read_text(encoding="utf-8")
+    assert "info_only_msg" not in content
+    assert "[WARNING] [test_err_log_unique] warn_persisted_msg" in content
+    assert "[ERROR] [test_err_log_unique] error_persisted_msg" in content

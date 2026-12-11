@@ -9,7 +9,7 @@ Examples:
     # Synthesize with a trained LoRA adapter (recommended: --voice none)
     uv run python infer_lora.py `
         --gguf ./models/drama3.gguf `
-        --adapter ./runs/my_lora/final_adapter `
+        --adapter ./loras/my_lora/final_adapter `
         --speech-exe ./bin/speech.exe `
         --text "Hello, this is a test of the trained LoRA voice." `
         --output ./out_lora.wav
@@ -36,7 +36,10 @@ from pathlib import Path
 import soundfile as sf
 
 from drama3_lora.audio_decoder import ADAPTER_META_FILENAME, GGUF_ADAPTER_WEIGHTS_FILENAME
+from drama3_lora.logging_utils import setup_logging
 from drama3_lora.trainer import _discover_cuda_bin_dirs
+
+logger = setup_logging("infer_lora")
 
 
 def resolve_speech_exe(explicit: str | None = None) -> Path:
@@ -149,6 +152,24 @@ def run_inference(
         cmd.append("--experts-on-cpu")
     cmd.extend(["--", text.strip()])
 
+    if max_seconds is not None and (max_seconds <= 0 or max_seconds > 95.0):
+        logger.warning(
+            "Requested max_seconds=%.2f is outside Drama-3's typical range (0 < s <= 95).",
+            max_seconds,
+        )
+    if adapter_dir is not None and voice.strip().lower() != "none":
+        logger.warning(
+            "Voice preset '%s' is set alongside a LoRA adapter; use '--voice none' to avoid overriding LoRA timbre.",
+            voice,
+        )
+
+    logger.info(
+        "Starting inference: device=%s seed=%d adapter=%s output=%s",
+        device,
+        seed,
+        str(resolved_adapter) if resolved_adapter else "none",
+        output_path,
+    )
     t0 = time.perf_counter()
     proc = subprocess.run(
         cmd,
@@ -161,16 +182,28 @@ def run_inference(
     )
     elapsed_s = time.perf_counter() - t0
     if proc.returncode != 0:
-        raise RuntimeError(
+        msg = (
             f"speech.exe failed (exit {proc.returncode}):\n"
             f"STDOUT:\n{proc.stdout[-1500:]}\nSTDERR:\n{proc.stderr[-1500:]}"
         )
+        logger.error(msg)
+        raise RuntimeError(msg)
     if not output_path.is_file():
-        raise RuntimeError(f"Expected output WAV was not created: {output_path}")
+        msg = f"Expected output WAV was not created: {output_path}"
+        logger.error(msg)
+        raise RuntimeError(msg)
 
     info = sf.info(str(output_path))
     if int(info.frames) <= 0 or float(info.duration) <= 0.0:
-        raise RuntimeError(f"speech.exe produced an empty WAV file (0 frames): {output_path}")
+        msg = f"speech.exe produced an empty WAV file (0 frames): {output_path}"
+        logger.error(msg)
+        raise RuntimeError(msg)
+    logger.info(
+        "Inference completed: %.2fs audio (%d Hz) in %.2fs",
+        float(info.duration),
+        int(info.samplerate),
+        elapsed_s,
+    )
     return {
         "output_wav": str(output_path),
         "duration_s": round(float(info.duration), 3),
@@ -222,24 +255,28 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    speech_exe = resolve_speech_exe(args.speech_exe)
-    report = run_inference(
-        gguf_path=Path(args.gguf),
-        speech_exe=speech_exe,
-        text=args.text,
-        output_path=Path(args.output),
-        adapter_dir=Path(args.adapter) if args.adapter else None,
-        device=args.device,
-        voice=args.voice,
-        seed=args.seed,
-        temperature=args.temperature,
-        top_k=args.top_k,
-        top_p=args.top_p,
-        max_seconds=args.max_seconds,
-        experts_on_cpu=bool(args.experts_on_cpu),
-    )
-    print(json.dumps(report, indent=2, ensure_ascii=False))
-    return 0
+    try:
+        speech_exe = resolve_speech_exe(args.speech_exe)
+        report = run_inference(
+            gguf_path=Path(args.gguf),
+            speech_exe=speech_exe,
+            text=args.text,
+            output_path=Path(args.output),
+            adapter_dir=Path(args.adapter) if args.adapter else None,
+            device=args.device,
+            voice=args.voice,
+            seed=args.seed,
+            temperature=args.temperature,
+            top_k=args.top_k,
+            top_p=args.top_p,
+            max_seconds=args.max_seconds,
+            experts_on_cpu=bool(args.experts_on_cpu),
+        )
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 0
+    except Exception:
+        logger.exception("Inference failed with unhandled error.")
+        raise
 
 
 if __name__ == "__main__":

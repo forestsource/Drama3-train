@@ -43,6 +43,9 @@ from drama3_lora.gguf_reader import (
     compute_gguf_identity_sha256,
     read_drama3_gguf_summary,
 )
+from drama3_lora.logging_utils import setup_logging
+
+logger = setup_logging("drama3_lora.trainer")
 
 VALID_TARGET_GROUPS = (
     "backbone_attn",
@@ -88,7 +91,7 @@ class LoRAConfig:
 
 @dataclass
 class TrainConfig:
-    output_dir: str = "./runs/drama3_lora"
+    output_dir: str = "./loras/drama3_lora"
     device: str = "cuda:0"
     precision: str = "bf16"
     max_steps: int = 1000
@@ -247,7 +250,7 @@ def load_config(path: str | Path, *, resolve_paths: bool = True) -> TrainerConfi
         cfg.data.train_manifest = _resolve_relative(cfg.data.train_manifest, base_dir) or ""
         cfg.data.val_manifest = _resolve_relative(cfg.data.val_manifest, base_dir)
         cfg.data.cache_dir = _resolve_relative(cfg.data.cache_dir, base_dir) or "./cache"
-        cfg.train.output_dir = _resolve_relative(cfg.train.output_dir, base_dir) or "./runs"
+        cfg.train.output_dir = _resolve_relative(cfg.train.output_dir, base_dir) or "./loras"
         cfg.train.resume_from = _resolve_relative(cfg.train.resume_from, base_dir)
 
     return cfg
@@ -911,9 +914,9 @@ def train_lora(cfg: TrainerConfig, *, skip_platform_guard: bool = False) -> Trai
         )
         grad_norm = float(grad_norm_t.detach().cpu().item())
         if not math.isfinite(step_loss) or not math.isfinite(grad_norm):
-            raise RuntimeError(
-                f"Non-finite training state at step {step}: loss={step_loss}, grad_norm={grad_norm}"
-            )
+            msg = f"Non-finite training state at step {step}: loss={step_loss}, grad_norm={grad_norm}"
+            logger.error(msg)
+            raise RuntimeError(msg)
         optimizer.step()
 
         if step == 1:

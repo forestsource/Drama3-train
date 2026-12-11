@@ -7,19 +7,37 @@ __pycache__/
 build/
 dist/
 
-# Models, datasets, training runs, and caches
+# Models, datasets, training runs, binaries, and caches
 models/
 data/
+loras/
 runs/
 cache/
 bin/
+output/
 outputs/
 *.gguf
 *.safetensors
+*.exe
+*.dll
+*.lib
+*.pdb
 *.wav
 !samples/*.wav
 *.flac
 *.mp3
 *.npy
 *.npz
+*.log
+*.jsonl
 !manifest.example.jsonl
+*.yaml
+*.yml
+!config.example.yaml
+.gui_run_config.yaml
+
+# Tauri v2 Desktop GUI build artifacts
+gui/node_modules/
+gui/dist/
+gui/src-tauri/target/
+gui/src-tauri/gen/

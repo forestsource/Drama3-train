@@ -45,7 +45,7 @@ lora:
   dropout: 0.05
 
 train:
-  output_dir: "./runs/my_drama3_lora"
+  output_dir: "./loras/my_drama3_lora"
   # PyTorch CUDA device (NVIDIA GPU required).
   device: "cuda:0"
   # Training precision: "bf16" (recommended on RTX 30/40/50 series) or "fp32".

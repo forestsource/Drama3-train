@@ -136,7 +136,7 @@ uv run python train_lora.py train `
   --bridge-device Vulkan0 `
   --train-manifest ./data/train.jsonl `
   --val-manifest ./data/val.jsonl `
-  --output-dir ./runs/my_lora `
+  --output-dir ./loras/my_lora `
   --backbone-suffix-layers 8 `
   --rank 16 `
   --alpha 32 `
@@ -147,7 +147,7 @@ uv run python train_lora.py train `
 チェックポイントから再開する場合:
 
 ```powershell
-uv run python train_lora.py train --config ./config.yaml --resume-from ./runs/my_lora/checkpoint-400
+uv run python train_lora.py train --config ./config.yaml --resume-from ./loras/my_lora/checkpoint-400
 ```
 
 ### 3. 学習済み LoRA を新規 GGUF ファイルへマージ（任意）
@@ -155,8 +155,8 @@ uv run python train_lora.py train --config ./config.yaml --resume-from ./runs/my
 ```powershell
 uv run python train_lora.py merge `
   --base-gguf ./models/drama3.gguf `
-  --adapter ./runs/my_lora/final_adapter `
-  --output-gguf ./runs/my_lora/merged.gguf
+  --adapter ./loras/my_lora/final_adapter `
+  --output-gguf ./loras/my_lora/merged.gguf
 ```
 
 元の `.gguf` ファイルは読み取り専用で開かれ、上書きされることはありません。
@@ -168,13 +168,38 @@ uv run python train_lora.py merge `
 ```powershell
 uv run python infer_lora.py `
   --gguf ./models/drama3.gguf `
-  --adapter ./runs/my_lora/final_adapter `
+  --adapter ./loras/my_lora/final_adapter `
   --speech-exe ./bin/speech.exe `
   --text "こんにちは。学習したLoRAのテスト音声です。" `
   --output ./out_lora.wav
 ```
 
 `--adapter` を省略すると LoRA なしのベースモデルで推論します。
+
+---
+
+## デスクトップ GUI（Tauri v2）
+
+**推論（波形プレイヤー & Base vs LoRA の A/B 比較試聴）**、**LoRA 学習（リアルタイム Loss グラフ・ストリーミングログ・アダプタ管理 & GGUF マージ）**、**データセット作成・前処理（無音分割・前後無音カット・44.1 kHz リサンプル・RMS/ピーク正規化・`faster-whisper` 文字起こし・試聴・書き起こし編集・リーク検査・Train/Val JSONL 出力）**、**環境設定** をまとめて操作できる Tauri v2 製デスクトップ GUI（`gui/`・日英切替対応）を同梱しています。
+
+必要環境: Windows 10/11、**Node.js 20+**、**Rust（MSVC ツールチェーン）**
+
+ルート直下のランチャーから起動できます：
+
+```powershell
+# start.bat をダブルクリック（初回に .\bin\ へ speech.exe / drama3-train-bridge.exe を GitHub Releases から自動取得し、Release 版 GUI を起動）:
+.\start.ps1
+# Release 版 GUI のビルド／再ビルドのみ行う（build.bat ダブルクリックでも可）:
+.\build.bat
+# 開発用ホットリロード起動:
+.\start.ps1 -Dev
+```
+
+前処理＋`faster-whisper` 文字起こしは CLI（`dataset_prep.py`）単体でも実行できます：
+
+```powershell
+uv run python dataset_prep.py pipeline --input ./raw_audio --output-dir ./data/my_speaker --language ja --whisper-model large-v3-turbo
+```
 
 ---
 
@@ -195,7 +220,7 @@ uv run python infer_lora.py `
 ## 出力ディレクトリ構成
 
 ```text
-runs/my_lora/
+loras/my_lora/
 ├── final_adapter/
 │   ├── adapter_model.safetensors
 │   └── adapter_meta.json

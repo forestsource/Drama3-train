@@ -136,7 +136,7 @@ uv run python train_lora.py train `
   --bridge-device Vulkan0 `
   --train-manifest ./data/train.jsonl `
   --val-manifest ./data/val.jsonl `
-  --output-dir ./runs/my_lora `
+  --output-dir ./loras/my_lora `
   --backbone-suffix-layers 8 `
   --rank 16 `
   --alpha 32 `
@@ -147,7 +147,7 @@ uv run python train_lora.py train `
 To resume from an existing checkpoint:
 
 ```powershell
-uv run python train_lora.py train --config ./config.yaml --resume-from ./runs/my_lora/checkpoint-400
+uv run python train_lora.py train --config ./config.yaml --resume-from ./loras/my_lora/checkpoint-400
 ```
 
 ### 3. Merge LoRA into a New Standalone GGUF File (Optional)
@@ -155,8 +155,8 @@ uv run python train_lora.py train --config ./config.yaml --resume-from ./runs/my
 ```powershell
 uv run python train_lora.py merge `
   --base-gguf ./models/drama3.gguf `
-  --adapter ./runs/my_lora/final_adapter `
-  --output-gguf ./runs/my_lora/merged.gguf
+  --adapter ./loras/my_lora/final_adapter `
+  --output-gguf ./loras/my_lora/merged.gguf
 ```
 
 The base `.gguf` file is opened read-only and never overwritten.
@@ -168,13 +168,38 @@ Requires a `drama3-gguf-lora-v2`-compatible `speech.exe` binary (`Vulkan0` is us
 ```powershell
 uv run python infer_lora.py `
   --gguf ./models/drama3.gguf `
-  --adapter ./runs/my_lora/final_adapter `
+  --adapter ./loras/my_lora/final_adapter `
   --speech-exe ./bin/speech.exe `
   --text "Hello, this is a test of the trained LoRA voice." `
   --output ./out_lora.wav
 ```
 
 Omit `--adapter` to synthesize with the base model.
+
+---
+
+## Desktop GUI (Tauri v2)
+
+An optional desktop workstation GUI (`gui/`, built with **Tauri v2 + React + TypeScript**) is included for visual **Inference (with Base vs. LoRA A/B waveform auditioning)**, **LoRA Training (live loss chart, streaming logs, adapter manager & GGUF merge)**, **Dataset Building & Preprocessing (silence splitting, RMS/peak normalization, 44.1 kHz resampling, `faster-whisper` transcription, inline playback, transcript editing, leakage check, Train/Val JSONL export)**, and **Environment Setup** (with EN / JA language toggle).
+
+Prerequisites: **Node.js 20+** and **Rust (MSVC toolchain)** on Windows 10/11.
+
+Quick launch from the repository root:
+
+```powershell
+# Double-click start.bat (auto-downloads speech.exe / drama3-train-bridge.exe into .\bin\ on first run, builds Release GUI if needed, and launches):
+.\start.ps1
+# Build/rebuild Release GUI only (or double-click build.bat):
+.\build.bat
+# Developer hot-reload mode:
+.\start.ps1 -Dev
+```
+
+You can also run the TTS dataset preprocessor directly from the CLI (`dataset_prep.py`):
+
+```powershell
+uv run python dataset_prep.py pipeline --input ./raw_audio --output-dir ./data/my_speaker --language ja --whisper-model large-v3-turbo
+```
 
 ---
 
@@ -195,7 +220,7 @@ All comparison samples below were trained on **45 training utterances + 5 valida
 ## Output Directory Layout
 
 ```text
-runs/my_lora/
+loras/my_lora/
 ├── final_adapter/
 │   ├── adapter_model.safetensors
 │   └── adapter_meta.json

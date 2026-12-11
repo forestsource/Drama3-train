@@ -136,7 +136,7 @@ uv run python train_lora.py train `
   --bridge-device Vulkan0 `
   --train-manifest ./data/train.jsonl `
   --val-manifest ./data/val.jsonl `
-  --output-dir ./runs/my_lora `
+  --output-dir ./loras/my_lora `
   --backbone-suffix-layers 8 `
   --rank 16 `
   --alpha 32 `
@@ -147,7 +147,7 @@ uv run python train_lora.py train `
 从已有检查点继续训练：
 
 ```powershell
-uv run python train_lora.py train --config ./config.yaml --resume-from ./runs/my_lora/checkpoint-400
+uv run python train_lora.py train --config ./config.yaml --resume-from ./loras/my_lora/checkpoint-400
 ```
 
 ### 3. 将 LoRA 合并为新的独立 GGUF 文件（可选）
@@ -155,8 +155,8 @@ uv run python train_lora.py train --config ./config.yaml --resume-from ./runs/my
 ```powershell
 uv run python train_lora.py merge `
   --base-gguf ./models/drama3.gguf `
-  --adapter ./runs/my_lora/final_adapter `
-  --output-gguf ./runs/my_lora/merged.gguf
+  --adapter ./loras/my_lora/final_adapter `
+  --output-gguf ./loras/my_lora/merged.gguf
 ```
 
 原始 `.gguf` 文件以只读方式打开，绝不会被覆盖。
@@ -168,13 +168,42 @@ uv run python train_lora.py merge `
 ```powershell
 uv run python infer_lora.py `
   --gguf ./models/drama3.gguf `
-  --adapter ./runs/my_lora/final_adapter `
+  --adapter ./loras/my_lora/final_adapter `
   --speech-exe ./bin/speech.exe `
   --text "こんにちは。学習したLoRAのテスト音声です。" `
   --output ./out_lora.wav
 ```
 
 省略 `--adapter` 即使用基础模型进行推理。
+
+---
+
+## 桌面端 GUI（Tauri v2）
+
+本仓库在 `gui/` 目录提供了基于 **Tauri v2 + React + TypeScript** 的桌面工作站界面（支持英文 / 日文切换），集成以下功能：
+- **推理（Studio）**：LoRA 语音合成、波形播放器、Base 与 LoRA 的 A/B 对比试听与历史记录
+- **训练（Train）**：可视化参数配置、实时 Loss 曲线、流式日志、适配器管理与一键 GGUF 合并
+- **数据集（Dataset）**：静音切分、去头尾静音、44.1 kHz 重采样、RMS/峰值归一化、`faster-whisper` 自动转写、内置试听、在线编辑文本、重复泄漏检查与 Train/Val JSONL 导出
+- **环境设置（Setup）**：本地路径配置与一键硬件/模型环境检测
+
+前置要求：Windows 10/11、**Node.js 20+**、**Rust（MSVC 工具链）**
+
+从仓库根目录一键启动：
+
+```powershell
+# 双击 start.bat（首次自动从 GitHub Releases 下载 speech.exe / drama3-train-bridge.exe 到 .\bin\，构建并启动 Release 版 GUI）:
+.\start.ps1
+# 仅构建/重新构建 Release 版 GUI（或双击 build.bat）:
+.\build.bat
+# 开发热重载模式:
+.\start.ps1 -Dev
+```
+
+也可直接通过命令行运行预处理与 `faster-whisper` 转写（`dataset_prep.py`）：
+
+```powershell
+uv run python dataset_prep.py pipeline --input ./raw_audio --output-dir ./data/my_speaker --language ja --whisper-model large-v3-turbo
+```
 
 ---
 
@@ -195,7 +224,7 @@ uv run python infer_lora.py `
 ## 输出目录结构
 
 ```text
-runs/my_lora/
+loras/my_lora/
 ├── final_adapter/
 │   ├── adapter_model.safetensors
 │   └── adapter_meta.json

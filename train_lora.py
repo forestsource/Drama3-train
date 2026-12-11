@@ -13,14 +13,14 @@ Examples:
         --gguf ./models/drama3.gguf \\
         --train-manifest ./data/train.jsonl \\
         --bridge-exe ./bin/drama3-train-bridge.exe \\
-        --output-dir ./runs/my_lora \\
+        --output-dir ./loras/my_lora \\
         --max-steps 1000
 
     # Merge a trained LoRA adapter into a new standalone GGUF file (base GGUF is never modified)
     uv run python train_lora.py merge \\
         --base-gguf ./models/drama3.gguf \\
-        --adapter ./runs/my_lora/final_adapter \\
-        --output-gguf ./runs/my_lora/merged.gguf
+        --adapter ./loras/my_lora/final_adapter \\
+        --output-gguf ./loras/my_lora/merged.gguf
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from drama3_lora.audio_decoder import merge_gguf_lora_to_new_file
+from drama3_lora.logging_utils import setup_logging
 from drama3_lora.trainer import (
     DataConfig,
     LoRAConfig,
@@ -45,10 +46,18 @@ from drama3_lora.trainer import (
 )
 
 
+logger = setup_logging("train_lora")
+
+
 def _cmd_check(args: argparse.Namespace) -> int:
+    logger.info("Running environment check (gguf=%s)", args.gguf or "none")
     report = check_windows_nvidia_environment(require_cuda=False)
     if args.gguf:
         report["gguf"] = inspect_gguf_info(args.gguf)
+    if not report["supported_platform"]:
+        logger.warning("Unsupported platform or CUDA unavailable: %s", report.get("errors"))
+    else:
+        logger.info("Environment check passed: %s", report.get("gpu_name"))
     print(json.dumps(report, indent=2))
     return 0 if report["supported_platform"] else 1
 
@@ -106,7 +115,7 @@ def _cmd_train(args: argparse.Namespace) -> int:
                 alpha=args.alpha if args.alpha is not None else 32.0,
             ),
             train=TrainConfig(
-                output_dir=str(Path(args.output_dir or "./runs/drama3_lora").resolve()),
+                output_dir=str(Path(args.output_dir or "./loras/drama3_lora").resolve()),
                 max_steps=args.max_steps if args.max_steps is not None else 1000,
                 learning_rate=args.lr if args.lr is not None else 4.0e-5,
                 resume_from=str(Path(args.resume_from).resolve()) if args.resume_from else None,
@@ -119,11 +128,13 @@ def _cmd_train(args: argparse.Namespace) -> int:
 
 
 def _cmd_merge(args: argparse.Namespace) -> int:
+    logger.info("Merging LoRA adapter '%s' into '%s'", args.adapter, args.output_gguf)
     report = merge_gguf_lora_to_new_file(
         base_gguf_path=args.base_gguf,
         adapter_dir=args.adapter,
         output_gguf_path=args.output_gguf,
     )
+    logger.info("Merge completed: %s", args.output_gguf)
     print(json.dumps(report, indent=2))
     return 0
 
@@ -191,7 +202,14 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    return int(args.func(args))
+    try:
+        return int(args.func(args))
+    except KeyboardInterrupt:
+        logger.warning("Command '%s' interrupted by user.", getattr(args, "command", "unknown"))
+        return 130
+    except Exception:
+        logger.exception("Command '%s' failed with unhandled error.", getattr(args, "command", "unknown"))
+        raise
 
 
 if __name__ == "__main__":
