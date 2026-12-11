@@ -1,5 +1,7 @@
 # Drama-3 GGUF LoRA Trainer
 
+**English** | [日本語](README.ja.md) | [中文](README.zh.md)
+
 Standalone PyTorch LoRA training tool for **Drama-3 (35B-A3B Qwen3.5-MoE + Codebook-MTP Audio Decoder)** directly from a quantized **GGUF** model file — without needing FP16/BF16 Hugging Face checkpoints and without ever modifying the base `.gguf` file.
 
 > **Platform Requirement: Windows (x64) + NVIDIA GPU (CUDA) ONLY**
