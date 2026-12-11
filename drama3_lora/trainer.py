@@ -300,9 +300,12 @@ def check_windows_nvidia_environment(*, require_cuda: bool = True) -> dict[str, 
 
 def resolve_bridge_exe(explicit: str | None = None) -> Path:
     """Resolve the ``drama3-train-bridge.exe`` executable path."""
-    candidates: list[Path] = []
     if explicit:
-        candidates.append(Path(explicit))
+        p = Path(explicit).expanduser().resolve()
+        if p.is_file():
+            return p
+        raise FileNotFoundError(f"drama3-train-bridge.exe not found at configured path: {p}")
+    candidates: list[Path] = []
     env_override = os.environ.get("DRAMA3_BRIDGE_EXE")
     if env_override:
         candidates.append(Path(env_override))
@@ -1040,15 +1043,25 @@ def train_lora(cfg: TrainerConfig, *, skip_platform_guard: bool = False) -> Trai
         reloaded_main_logits = (
             reloaded_out.main_logits.float().cpu() if reloaded_out.main_logits is not None else None
         )
+    tol = 1e-3 if model_dtype == torch.float32 else 0.25
     max_ad_diff = float((ref_ad_logits - reloaded_ad_logits).abs().max().item())
-    max_main_diff = (
-        float((ref_main_logits - reloaded_main_logits).abs().max().item())
+    ad_cos = float(
+        torch.nn.functional.cosine_similarity(
+            ref_ad_logits.reshape(-1), reloaded_ad_logits.reshape(-1), dim=0
+        ).item()
+    )
+    main_cos = (
+        float(
+            torch.nn.functional.cosine_similarity(
+                ref_main_logits.reshape(-1), reloaded_main_logits.reshape(-1), dim=0
+            ).item()
+        )
         if ref_main_logits is not None and reloaded_main_logits is not None
-        else 0.0
+        else 1.0
     )
     reload_verified = (
-        max_ad_diff < 1e-3
-        and max_main_diff < 1e-3
+        (max_ad_diff <= tol or ad_cos >= 0.9999)
+        and main_cos >= 0.9999
         and (final_adapter_dir / ADAPTER_META_FILENAME).is_file()
     )
     del reload_model

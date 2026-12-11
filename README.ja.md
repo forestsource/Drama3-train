@@ -69,9 +69,10 @@ Drama-3 の GGUF モデルは単一の `.gguf` コンテナ内に 3 つのサブ
 - **GPU**: CUDA 12.8+ 対応ドライバを導入した NVIDIA GPU（推奨: `split_layer=32` で 24–32 GB VRAM。12–16 GB VRAM の場合は `backbone_suffix_layers: 0` / `4` と `bridge_experts_on_cpu: true` を設定）
 - **システム RAM**: 32 GB 以上推奨（高速キャッシュには 64 GB 以上推奨）
 - **Python パッケージ管理**: [`uv`](https://docs.astral.sh/uv/)（Python 3.11 または 3.12）
-- **別途用意が必要な外部ファイル（同梱なし）**:
-  1. Drama-3 の GGUF モデルファイル（`.gguf`）
-  2. `drama3-train-bridge.exe`（`prepare-batch` サブコマンド対応の `speech.cpp` からビルドした実行ファイル）
+- **必要なランタイム／ブリッジ実行ファイル（`speech.exe` / `drama3-train-bridge.exe`）**:
+  - 対応フォーク版 `speech.cpp` リポジトリ（`https://github.com/forestsource/speech.cpp-for-dram3-trainner`）に含まれています。
+- **ベース GGUF モデル（別途ダウンロード）**:
+  - Drama-3 の GGUF モデルファイル（`.gguf`）
 
 ### 検証済みベースモデル・元リンク
 
@@ -160,6 +161,21 @@ uv run python train_lora.py merge `
 
 元の `.gguf` ファイルは読み取り専用で開かれ、上書きされることはありません。
 
+### 4. 学習済み LoRA を適用して推論する（`infer_lora.py`）
+
+`drama3-gguf-lora-v2` 対応の `speech.exe` を使ってそのまま推論できます（既定は `Vulkan0`、CUDA ビルドでは `--device CUDA0` も利用可能）。
+
+```powershell
+uv run python infer_lora.py `
+  --gguf ./models/drama3.gguf `
+  --adapter ./runs/my_lora/final_adapter `
+  --speech-exe ./bin/speech.exe `
+  --text "こんにちは。学習したLoRAのテスト音声です。" `
+  --output ./out_lora.wav
+```
+
+`--adapter` を省略すると LoRA なしのベースモデルで推論します。
+
 ---
 
 ## 音声比較サンプル（LoRA 適用前 vs 適用後）
@@ -220,7 +236,8 @@ uv run pytest -q
 - **Drama-3-Japanese GGUF (`StudioYebisu-ship-it/Drama-3-Japanese-speech-cpp-gguf`)**: https://huggingface.co/StudioYebisu-ship-it/Drama-3-Japanese-speech-cpp-gguf — [Fish Audio Community License Agreement v1.0](https://huggingface.co/StudioYebisu-ship-it/Drama-3-Japanese-speech-cpp-gguf/blob/main/LICENSE)
 
 ### ランタイム・ブリッジ
-- **`speech.cpp`**: https://github.com/nyosegawa/speech.cpp (MIT License)
+- **`speech.cpp-for-dram3-trainner`**（Drama-3 LoRA・`drama3-train-bridge` 対応フォーク）: https://github.com/forestsource/speech.cpp-for-dram3-trainner (MIT License)
+- **本家 `speech.cpp`**: https://github.com/nyosegawa/speech.cpp (MIT License)
 
 ### 比較サンプル用データセット
 - **つくよみちゃんコーパス Vol.1**（CV: 夢前黎）: https://tyc.rei-yumesaki.net/material/corpus/ （フリー素材キャラクター音声コーパス。つくよみちゃん公式利用規約に基づき使用）

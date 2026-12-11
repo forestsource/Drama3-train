@@ -19,6 +19,7 @@ dev = [
 
 [project.scripts]
 drama3-lora = "train_lora:main"
+drama3-lora-infer = "infer_lora:main"
 
 [build-system]
 requires = ["hatchling>=1.25.0"]
@@ -26,7 +27,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["drama3_lora"]
-py-modules = ["train_lora"]
+py-modules = ["train_lora", "infer_lora"]
 
 [[tool.uv.index]]
 name = "pytorch-cu128"

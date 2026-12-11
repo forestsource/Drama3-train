@@ -69,9 +69,10 @@ Drama-3 GGUF 模型在单个 `.gguf` 容器中包含三个子系统：
 - **GPU**：支持 CUDA 12.8+ 驱动的 NVIDIA GPU（推荐：`split_layer=32` 需 24–32 GB 显存；12–16 GB 显存可设置 `backbone_suffix_layers: 0` / `4` 与 `bridge_experts_on_cpu: true`）
 - **系统内存**：建议 32 GB 及以上（建议 64 GB 及以上以获得更快的 GGUF 缓存速度）
 - **Python 包管理器**：[`uv`](https://docs.astral.sh/uv/)（Python 3.11 或 3.12）
-- **需自行准备的外部文件（不包含在本仓库内）**：
-  1. Drama-3 GGUF 模型文件（`.gguf`）。
-  2. `drama3-train-bridge.exe`（由支持 `prepare-batch` 子命令的 `speech.cpp` 编译生成）。
+- **所需运行时与桥接程序（`speech.exe` / `drama3-train-bridge.exe`）**：
+  - 位于配套的 `speech.cpp` 分支仓库：https://github.com/forestsource/speech.cpp-for-dram3-trainner
+- **基础 GGUF 模型（需另行下载）**：
+  - Drama-3 GGUF 模型文件（`.gguf`）。
 
 ### 已测试的基础模型与来源链接
 
@@ -160,6 +161,21 @@ uv run python train_lora.py merge `
 
 原始 `.gguf` 文件以只读方式打开，绝不会被覆盖。
 
+### 4. 加载训练好的 LoRA 进行推理（`infer_lora.py`）
+
+可使用支持 `drama3-gguf-lora-v2` 的 `speech.exe` 直接进行推理（默认使用 `Vulkan0`，若使用 CUDA 编译版本也支持 `--device CUDA0`）：
+
+```powershell
+uv run python infer_lora.py `
+  --gguf ./models/drama3.gguf `
+  --adapter ./runs/my_lora/final_adapter `
+  --speech-exe ./bin/speech.exe `
+  --text "こんにちは。学習したLoRAのテスト音声です。" `
+  --output ./out_lora.wav
+```
+
+省略 `--adapter` 即使用基础模型进行推理。
+
 ---
 
 ## 音频对比样例（应用 LoRA 前 vs 应用 LoRA 后）
@@ -220,7 +236,8 @@ uv run pytest -q
 - **Drama-3-Japanese GGUF (`StudioYebisu-ship-it/Drama-3-Japanese-speech-cpp-gguf`)**：https://huggingface.co/StudioYebisu-ship-it/Drama-3-Japanese-speech-cpp-gguf — [Fish Audio Community License Agreement v1.0](https://huggingface.co/StudioYebisu-ship-it/Drama-3-Japanese-speech-cpp-gguf/blob/main/LICENSE)
 
 ### 运行时与桥接工具
-- **`speech.cpp`**：https://github.com/nyosegawa/speech.cpp (MIT License)
+- **`speech.cpp-for-dram3-trainner`**（支持 Drama-3 LoRA 与 `drama3-train-bridge` 的分支）：https://github.com/forestsource/speech.cpp-for-dram3-trainner (MIT License)
+- **上游 `speech.cpp`**：https://github.com/nyosegawa/speech.cpp (MIT License)
 
 ### 对比样例数据集
 - **Tsukuyomi-chan Corpus Vol. 1**（CV: Rei Yumesaki）：https://tyc.rei-yumesaki.net/material/corpus/ （免费角色语音语料库，遵循官方使用条款）

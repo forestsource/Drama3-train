@@ -321,3 +321,38 @@ def test_validate_config_split_layer_zero_and_leakage(tmp_path: Path) -> None:
     rec = ManifestRecord(record_id="u1", audio=wav, text="hello", speaker="0", duration_s=1.0)
     with pytest.raises(ValueError, match="leakage"):
         check_split_leakage([rec], [rec])
+
+
+def test_infer_lora_cli_parser() -> None:
+    from infer_lora import build_parser
+
+    parser = build_parser()
+    parsed = parser.parse_args(
+        [
+            "--gguf",
+            "./model.gguf",
+            "--adapter",
+            "./runs/final_adapter",
+            "--text",
+            "Hello",
+            "-o",
+            "./out.wav",
+        ]
+    )
+    assert parsed.gguf == "./model.gguf"
+    assert parsed.adapter == "./runs/final_adapter"
+    assert parsed.device == "Vulkan0"
+    assert parsed.voice == "none"
+
+
+def test_explicit_exe_paths_do_not_silently_fallback(tmp_path: Path) -> None:
+    import pytest
+    from drama3_lora.trainer import resolve_bridge_exe
+    from infer_lora import resolve_speech_exe
+
+    missing_speech = tmp_path / "missing_speech.exe"
+    missing_bridge = tmp_path / "missing_bridge.exe"
+    with pytest.raises(FileNotFoundError, match="speech.exe"):
+        resolve_speech_exe(str(missing_speech))
+    with pytest.raises(FileNotFoundError, match="drama3-train-bridge.exe"):
+        resolve_bridge_exe(str(missing_bridge))

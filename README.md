@@ -69,9 +69,10 @@ Trained adapters can either be:
 - **GPU**: NVIDIA GPU with CUDA 12.8+ compatible driver (recommended: 24–32 GB VRAM for `split_layer=32`, or 12–16 GB VRAM with `backbone_suffix_layers: 0` / `4` and `bridge_experts_on_cpu: true`)
 - **System RAM**: 32 GB+ recommended (64 GB+ for fast GGUF caching)
 - **Python package manager**: [`uv`](https://docs.astral.sh/uv/) (Python 3.11 or 3.12)
-- **External assets (not bundled)**:
-  1. A Drama-3 GGUF model file (`.gguf`).
-  2. `drama3-train-bridge.exe` (built from `speech.cpp` with the `prepare-batch` subcommand for codec encoding, prompt tokenization, and prefix hidden-state extraction).
+- **Required runtime & bridge binaries (`speech.exe` / `drama3-train-bridge.exe`)**:
+  - Built from our companion `speech.cpp` fork: https://github.com/forestsource/speech.cpp-for-dram3-trainner
+- **Base GGUF model (downloaded separately)**:
+  - A Drama-3 GGUF model file (`.gguf`).
 
 ### Tested Base Model & Source Links
 
@@ -160,6 +161,21 @@ uv run python train_lora.py merge `
 
 The base `.gguf` file is opened read-only and never overwritten.
 
+### 4. Run Inference with a Trained LoRA (`infer_lora.py`)
+
+Requires a `drama3-gguf-lora-v2`-compatible `speech.exe` binary (`Vulkan0` is used by default; `--device CUDA0` is also supported on CUDA builds):
+
+```powershell
+uv run python infer_lora.py `
+  --gguf ./models/drama3.gguf `
+  --adapter ./runs/my_lora/final_adapter `
+  --speech-exe ./bin/speech.exe `
+  --text "Hello, this is a test of the trained LoRA voice." `
+  --output ./out_lora.wav
+```
+
+Omit `--adapter` to synthesize with the base model.
+
 ---
 
 ## Audio Comparison Samples (Before vs. After LoRA)
@@ -220,7 +236,8 @@ This repository contains standalone training scripts only and does **not** redis
 - **Drama-3-Japanese GGUF (`StudioYebisu-ship-it/Drama-3-Japanese-speech-cpp-gguf`)**: https://huggingface.co/StudioYebisu-ship-it/Drama-3-Japanese-speech-cpp-gguf — [Fish Audio Community License Agreement v1.0](https://huggingface.co/StudioYebisu-ship-it/Drama-3-Japanese-speech-cpp-gguf/blob/main/LICENSE)
 
 ### Runtime & Bridge
-- **`speech.cpp`**: https://github.com/nyosegawa/speech.cpp (MIT License)
+- **`speech.cpp-for-dram3-trainner`** (companion fork with Drama-3 LoRA & `drama3-train-bridge`): https://github.com/forestsource/speech.cpp-for-dram3-trainner (MIT License)
+- **Upstream `speech.cpp`**: https://github.com/nyosegawa/speech.cpp (MIT License)
 
 ### Comparison Sample Datasets
 - **Tsukuyomi-chan Corpus Vol. 1** (CV: Rei Yumesaki): https://tyc.rei-yumesaki.net/material/corpus/ (Free character voice corpus; used under the official Tsukuyomi-chan terms).
